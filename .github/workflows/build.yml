@@ -54,6 +54,16 @@ jobs:
           echo "src-git passwall https://github.com/Openwrt-Passwall/openwrt-passwall.git;main" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          # UA2F：改 HTTP User-Agent（防校园网多设备检测）
+          git clone --depth 1 https://github.com/Zxilly/UA2F.git /tmp/ua2f-src
+          mkdir -p package/ua2f
+          cp -r /tmp/ua2f-src/. package/ua2f/src
+          cp package/ua2f/src/openwrt/Makefile package/ua2f/Makefile
+          sed -i 's#PKG_BUILD_DIR:=$(CURDIR)/..#PKG_BUILD_DIR:=$(CURDIR)/src#' package/ua2f/Makefile
+          # LuCI 配置界面
+          git clone --depth 1 https://github.com/lucikap/luci-app-ua2f.git package/luci-app-ua2f
+          # IPID 随机化（打散 IP 头 ID 指纹）
+          git clone --depth 1 https://github.com/CHN-beta/rkp-ipid.git package/rkp-ipid
           # 强制 libcurl 默认使用 OpenSSL，规避老版 mbedTLS 2.x 无法满足 curl 8.x 的问题
           sed -i 's/default LIBCURL_MBEDTLS/default LIBCURL_WOLFSSL/' feeds/packages/net/curl/Config.in
 
@@ -78,6 +88,11 @@ jobs:
           CONFIG_PACKAGE_luci-app-opkg=y
           CONFIG_PACKAGE_zram-swap=y
           # PassWall 核心组件与科学上网插件
+          CONFIG_PACKAGE_ua2f=y
+          CONFIG_PACKAGE_luci-app-ua2f=y
+          CONFIG_PACKAGE_kmod-rkp-ipid=y
+          CONFIG_PACKAGE_iptables-mod-ipopt=y
+          CONFIG_NETFILTER_NETLINK_GLUE_CT=y
           CONFIG_PACKAGE_luci-app-passwall=y
           CONFIG_PACKAGE_luci-i18n-passwall-zh-cn=y
           CONFIG_PACKAGE_passwall=y
