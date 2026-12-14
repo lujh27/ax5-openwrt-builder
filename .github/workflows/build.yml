@@ -56,13 +56,15 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           # UA2F：改 HTTP User-Agent（防校园网多设备检测）
+          # 布局必须按上游原意：整个仓库放进 package/ua2f，包定义用仓库自带的 openwrt/Makefile。
+          # 它的 PKG_BUILD_DIR:=$(CURDIR)/.. 正好指向仓库根（CMakeLists.txt 在那里）。
+          # 绝不能自己再建一个 package/ua2f/Makefile，也不能动 PKG_BUILD_DIR——
+          # 否则会触发 "cp ./src/. 到自身" 的报错，或者出现两个同名包。
+          rm -rf package/ua2f /tmp/ua2f-src
           git clone --depth 1 https://github.com/Zxilly/UA2F.git /tmp/ua2f-src
           mkdir -p package/ua2f
-          cp -r /tmp/ua2f-src/. package/ua2f/src
-          cp package/ua2f/src/openwrt/Makefile package/ua2f/Makefile
-          sed -i 's#PKG_BUILD_DIR:=$(CURDIR)/..#PKG_BUILD_DIR:=$(CURDIR)/src#' package/ua2f/Makefile
-          # 删掉源码里的 openwrt/ 目录：否则构建系统会把它识别成第二个同名包，导致 ua2f 秒失败
-          rm -rf package/ua2f/src/openwrt
+          cp -r /tmp/ua2f-src/. package/ua2f/
+          rm -rf package/ua2f/.git
           # LuCI 配置界面
           git clone --depth 1 https://github.com/lucikap/luci-app-ua2f.git package/luci-app-ua2f
           # IPID 随机化（打散 IP 头 ID 指纹）
