@@ -151,12 +151,15 @@ jobs:
       - name: Compile the Firmware
         run: |
           cd openwrt
+          # 修复 udebug：ucode 更新后 lib-ucode.c 缺 #include <fcntl.h>
+          make -C package/libs/udebug prepare V=s >/dev/null 2>&1 || true
+          find build_dir -type f -path '*udebug*/lib-ucode.c' -exec sed -i '1i #include <fcntl.h>' {} + 2>/dev/null || true
           # 确保 host 工具能找到本地编译的 libucode 等动态共享库
           sudo sh -c "echo \"$PWD/staging_dir/host/lib\" > /etc/ld.so.conf.d/openwrt-host.conf"
           sudo ldconfig || true
           export LD_LIBRARY_PATH="$PWD/staging_dir/host/lib:$PWD/staging_dir/host/lib64:$LD_LIBRARY_PATH"
           echo -e "$(nproc) thread compile"
-          make -j$(nproc) || make -j1 V=s
+          make -j$(nproc) || (echo "== 并行编译失败，重试 =="; sleep 5; make -j$(nproc)) || make -j1 V=s
 
       - name: Organize Output Files
         id: organize
