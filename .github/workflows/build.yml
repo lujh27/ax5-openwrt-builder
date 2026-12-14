@@ -45,7 +45,8 @@ jobs:
           git clone --depth 1 https://github.com/kimocoder/qsdk_build.git openwrt
           cd openwrt
           # 更新 ucode 包定义，匹配最新 luci 所需的 ucode (>= 2026.02.27)
-          curl -sSL https://raw.githubusercontent.com/openwrt/openwrt/master/package/utils/ucode/Makefile > package/utils/ucode/Makefile
+          # 固定到 2026-07 的 ucode：master 于 2026-12-13 更新后，qsdk 树里的 udebug/uhttpd 因缺 <fcntl.h> 编译失败
+          curl -sSL https://raw.githubusercontent.com/openwrt/openwrt/23ac692e6d11/package/utils/ucode/Makefile > package/utils/ucode/Makefile
           # 移除失效与冲突的 feed，换成有效的 nss-packages 源
           sed -i '/kenzo/d; /small/d' feeds.conf.default
           sed -i '/nss_packages/d' feeds.conf.default
@@ -60,6 +61,8 @@ jobs:
           cp -r /tmp/ua2f-src/. package/ua2f/src
           cp package/ua2f/src/openwrt/Makefile package/ua2f/Makefile
           sed -i 's#PKG_BUILD_DIR:=$(CURDIR)/..#PKG_BUILD_DIR:=$(CURDIR)/src#' package/ua2f/Makefile
+          # 删掉源码里的 openwrt/ 目录：否则构建系统会把它识别成第二个同名包，导致 ua2f 秒失败
+          rm -rf package/ua2f/src/openwrt
           # LuCI 配置界面
           git clone --depth 1 https://github.com/lucikap/luci-app-ua2f.git package/luci-app-ua2f
           # IPID 随机化（打散 IP 头 ID 指纹）
