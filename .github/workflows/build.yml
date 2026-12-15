@@ -95,6 +95,10 @@ jobs:
           CONFIG_PACKAGE_libcurl=y
           # 出网指纹体检要在路由器上抓包
           CONFIG_PACKAGE_tcpdump=y
+          # UA-Mask 的声明依赖（不装会被 opkg 拒绝）
+          CONFIG_PACKAGE_luci-compat=y
+          # autoverify 的 DNS 加固（DoH）依赖
+          CONFIG_PACKAGE_https-dns-proxy=y
           # PassWall 核心组件与科学上网插件
           CONFIG_PACKAGE_ua2f=y
           CONFIG_PACKAGE_luci-app-ua2f=y
