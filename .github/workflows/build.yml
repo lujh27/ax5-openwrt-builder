@@ -121,6 +121,11 @@ jobs:
           find feeds/ -name CMakeLists.txt -exec sed -i -E 's/cmake_minimum_required\(VERSION [0-9\.]+\)/cmake_minimum_required(VERSION 3.20)/g' {} + || true
           # 针对红米 AX5 256MB 内存优化：注入 coherent_pool=8M cma=16M 解决 ath11k DMA 内存不足报错
           sed -i "s/coherent_pool=2M/coherent_pool=8M cma=16M/g" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
+          # 关键修复：AX5 是 256MB 机型，必须用 256m 的内存布局。
+          # 默认布局是 512m 的，q6_region 保留 85MB，导致 Linux 只剩 131MB，ath11k 分配失败（-ENOMEM，WiFi 起不来）。
+          # 换成 256m 布局后 q6_region 只保留 40MB，Linux 可用 176MB。
+          sed -i 's|#include "ipq6018.dtsi"|#include "ipq6018-256m.dtsi"|' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
+          grep -n 'ipq6018-256m\|ipq6018.dtsi' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi | head -3
           # 禁用 ath11k 极其吃内存的 monitor/ftm 调试环
           mkdir -p package/base-files/files/etc/modules.d
           echo "options ath11k ftm_mode=0" > package/base-files/files/etc/modules.d/ath11k-opt
