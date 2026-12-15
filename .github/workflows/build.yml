@@ -51,8 +51,6 @@ jobs:
           sed -i '/kenzo/d; /small/d' feeds.conf.default
           sed -i '/nss_packages/d' feeds.conf.default
           # 添加 PassWall 官方源码仓库及核心依赖
-          echo "src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main" >> feeds.conf.default
-          echo "src-git passwall https://github.com/Openwrt-Passwall/openwrt-passwall.git;main" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           # UA2F：改 HTTP User-Agent（防校园网多设备检测）
@@ -98,28 +96,11 @@ jobs:
           CONFIG_PACKAGE_kmod-rkp-ipid=y
           CONFIG_PACKAGE_iptables-mod-ipopt=y
           CONFIG_NETFILTER_NETLINK_GLUE_CT=y
-          CONFIG_PACKAGE_luci-app-passwall=y
-          CONFIG_PACKAGE_luci-i18n-passwall-zh-cn=y
-          CONFIG_PACKAGE_passwall=y
-          CONFIG_PACKAGE_sing-box=y
-          CONFIG_PACKAGE_xray-core=y
-          CONFIG_PACKAGE_chinadns-ng=y
-          CONFIG_PACKAGE_ipt2socks=y
-          CONFIG_PACKAGE_tcping=y
           # 该 QSDK 树的 openssl 元数据会污染宿主机 x86 库，改用 wolfSSL 作为 curl 的 TLS 后端
           CONFIG_LIBCURL_WOLFSSL=y
           CONFIG_PACKAGE_libwolfssl=y
           # 禁用占用巨大且容易在 CI 上编译失败的 Rust 依赖组件（改用 C 版 Shadowsocks 客户端）
-          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client=n
-          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Server=n
-          CONFIG_PACKAGE_shadowsocks-rust-sslocal=n
-          CONFIG_PACKAGE_shadowsocks-rust-ssserver=n
-          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_ShadowsocksR_Libev_Client=y
-          CONFIG_PACKAGE_shadowsocksr-libev-ssr-local=y
-          CONFIG_PACKAGE_shadowsocksr-libev-ssr-redir=y
           # 禁用编译易失败的 Haproxy（QUIC/TLS 头文件不兼容），PassWall 不强依赖
-          CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy=n
-          CONFIG_PACKAGE_haproxy=n
           # 显式补全 ucode 基础依赖，防止 opkg 打包时版本找不到
           CONFIG_PACKAGE_ucode=y
           CONFIG_PACKAGE_libucode=y
@@ -131,6 +112,7 @@ jobs:
           CONFIG_PACKAGE_kmod-qca-nss-ecm=n
           # 禁用有版本强依赖的第三方 default-settings，使用官方原生配置
           CONFIG_PACKAGE_default-settings=n
+          # 为适配 36MB 的 rootfs 分区，整套 PassWall / 代理组件全部关闭
           CONFIG_PACKAGE_default-settings-chn=n
           # 禁用前端模板字节码强转，避免宿主机工具链动态库链接问题
           CONFIG_LUCI_SRCDIET=n
