@@ -130,6 +130,8 @@ jobs:
           find feeds/ -name CMakeLists.txt -exec sed -i -E 's/cmake_minimum_required\(VERSION [0-9\.]+\)/cmake_minimum_required(VERSION 3.20)/g' {} + || true
           # 针对红米 AX5 256MB 内存优化：注入 coherent_pool=8M cma=16M 解决 ath11k DMA 内存不足报错
           sed -i "s/coherent_pool=2M/coherent_pool=8M cma=32M/g" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
+          # 原厂 AX5 使用 fw-memory-mode=2；当前 DTS 是 1，先单独改为 2 验证 AP 断言
+          sed -i 's/qcom,ath11k-fw-memory-mode = <1>/qcom,ath11k-fw-memory-mode = <2>/' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
           # 关键：只有把 CONFIG_CMA/CONFIG_DMA_CMA 编入内核，启动参数 cma=16M 才会被识别。
           # 之前 cma=16M 被内核作为未知参数忽略，ath11k 在 AP 启动时缺少连续 DMA 内存。
           cat >> target/linux/qualcommax/config-6.6 <<'EOF_CMA'
