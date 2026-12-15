@@ -130,11 +130,15 @@ jobs:
           find feeds/ -name CMakeLists.txt -exec sed -i -E 's/cmake_minimum_required\(VERSION [0-9\.]+\)/cmake_minimum_required(VERSION 3.20)/g' {} + || true
           # 针对红米 AX5 256MB 内存优化：注入 coherent_pool=8M cma=16M 解决 ath11k DMA 内存不足报错
           sed -i "s/coherent_pool=2M/coherent_pool=8M cma=16M/g" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
-          # 关键修复：AX5 是 256MB 机型，必须用 256m 的内存布局。
-          # 默认布局是 512m 的，q6_region 保留 85MB，导致 Linux 只剩 131MB，ath11k 分配失败（-ENOMEM，WiFi 起不来）。
-          # 换成 256m 布局后 q6_region 只保留 40MB，Linux 可用 176MB。
-          sed -i 's|#include "ipq6018.dtsi"|#include "ipq6018-256m.dtsi"|' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
-          grep -n 'ipq6018-256m\|ipq6018.dtsi' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi | head -3
+          # 只缩小 q6_region（85MB -> 40MB），保留 nss_region 16MB 不动。
+          # 上一版整体换成 ipq6018-256m.dtsi 同时把 nss_region 缩到 8MB，可能导致 LAN/NSS 启动异常。
+          # 这里保留原来的 include，只在文件末尾追加 &q6_region 覆盖。
+          cat >> target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi <<'EOF_Q6'
+          &q6_region {
+              reg = <0x0 0x4ab00000 0x0 0x02800000>;
+          };
+          EOF_Q6
+          grep -n 'q6_region\|ipq6018.dtsi' target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi | tail -5
           # 禁用 ath11k 极其吃内存的 monitor/ftm 调试环
           mkdir -p package/base-files/files/etc/modules.d
           echo "options ath11k ftm_mode=0" > package/base-files/files/etc/modules.d/ath11k-opt
