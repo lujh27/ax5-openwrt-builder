@@ -134,9 +134,26 @@ jobs:
           # 之前 cma=16M 被内核作为未知参数忽略，ath11k 在 AP 启动时缺少连续 DMA 内存。
           cat >> target/linux/qualcommax/config-6.6 <<'EOF_CMA'
           CONFIG_CMA=y
+          # 这些是开启 CMA 后才出现的 Kconfig 项，必须给显式值，否则 syncconfig 会交互式失败
+          # CONFIG_CMA_DEBUG is not set
+          # CONFIG_CMA_DEBUGFS is not set
+          # CONFIG_CMA_SYSFS is not set
+          CONFIG_CMA_AREAS=7
           CONFIG_DMA_CMA=y
+          # CONFIG_DMA_NUMA_CMA is not set
           CONFIG_CMA_SIZE_MBYTES=16
           CONFIG_CMA_SIZE_SEL_MBYTES=y
+          # CONFIG_CMA_SIZE_SEL_PERCENTAGE is not set
+          # CONFIG_CMA_SIZE_SEL_MIN is not set
+          # CONFIG_CMA_SIZE_SEL_MAX is not set
+          CONFIG_CMA_ALIGNMENT=8
+          # 开启 CMA 后依赖关系重新暴露的内存选项
+          # CONFIG_SHUFFLE_PAGE_ALLOCATOR is not set
+          # CONFIG_COMPAT_BRK is not set
+          CONFIG_COMPACTION=y
+          # CONFIG_PAGE_REPORTING is not set
+          # CONFIG_KSM is not set
+          # CONFIG_MEMORY_FAILURE is not set
           EOF_CMA
           # 只缩小 q6_region（85MB -> 40MB），保留 nss_region 16MB 不动。
           # 上一版整体换成 ipq6018-256m.dtsi 同时把 nss_region 缩到 8MB，可能导致 LAN/NSS 启动异常。
