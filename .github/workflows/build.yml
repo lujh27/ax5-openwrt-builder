@@ -129,7 +129,7 @@ jobs:
           # 修复上游 rpcd-mod-luci 误要求 CMake 3.31 导致的编译中断
           find feeds/ -name CMakeLists.txt -exec sed -i -E 's/cmake_minimum_required\(VERSION [0-9\.]+\)/cmake_minimum_required(VERSION 3.20)/g' {} + || true
           # 针对红米 AX5 256MB 内存优化：注入 coherent_pool=8M cma=16M 解决 ath11k DMA 内存不足报错
-          sed -i "s/coherent_pool=2M/coherent_pool=8M cma=16M/g" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
+          sed -i "s/coherent_pool=2M/coherent_pool=8M cma=32M/g" target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6018-xiaomi.dtsi
           # 关键：只有把 CONFIG_CMA/CONFIG_DMA_CMA 编入内核，启动参数 cma=16M 才会被识别。
           # 之前 cma=16M 被内核作为未知参数忽略，ath11k 在 AP 启动时缺少连续 DMA 内存。
           cat >> target/linux/qualcommax/config-6.6 <<'EOF_CMA'
@@ -141,7 +141,7 @@ jobs:
           CONFIG_CMA_AREAS=7
           CONFIG_DMA_CMA=y
           # CONFIG_DMA_NUMA_CMA is not set
-          CONFIG_CMA_SIZE_MBYTES=16
+          CONFIG_CMA_SIZE_MBYTES=32
           CONFIG_CMA_SIZE_SEL_MBYTES=y
           # CONFIG_CMA_SIZE_SEL_PERCENTAGE is not set
           # CONFIG_CMA_SIZE_SEL_MIN is not set
