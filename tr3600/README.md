@@ -5,8 +5,12 @@ and a GitHub Actions workflow.  `main` and the Releases remain untouched (AX5).
 
 ## What the workflow builds
 
-`.github/workflows/build-tr3600.yml` is manual-only (`workflow_dispatch`) and
-runs on `ubuntu-24.04` with a 360-minute job timeout.  It:
+`.github/workflows/build-tr3600.yml` exposes `workflow_dispatch` and runs on
+`ubuntu-24.04` with a 360-minute job timeout.  GitHub only makes a workflow
+dispatchable when the file exists on the default branch (`main`, which must
+stay untouched for AX5), so the workflow also has a `push` trigger limited to
+this branch and `tr3600/**` paths.  The first run is therefore started by
+pushing the branch; after that, use Run workflow.  It:
 
 1. Frees disk space on the runner and installs the OpenWrt build dependencies.
 2. Clones `openwrt/openwrt` branch `openwrt-25.12`, fetches PR #24596 head,

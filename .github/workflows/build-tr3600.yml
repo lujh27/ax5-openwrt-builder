@@ -1,10 +1,22 @@
 name: Build TR3600 v1 OpenWrt 25.12
 
-# Manual-only: one run builds one image from the pinned inputs below.
+# One run builds one image from the pinned inputs below; the workflow itself
+# does not retry make with different flags.
 # The repository's main branch / Releases are the AX5 firmware; this workflow
 # is only for the tr3600-openwrt branch and never publishes a Release.
+#
+# workflow_dispatch is the intended manual entry point.  GitHub only creates a
+# dispatchable workflow when the file exists on the default branch (main, which
+# must stay untouched for AX5).  Until then the push trigger below is used to
+# start the build from the tr3600-openwrt branch; do not push unrelated changes.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - tr3600-openwrt
+    paths:
+      - '.github/workflows/build-tr3600.yml'
+      - 'tr3600/**'
 
 permissions:
   contents: read
