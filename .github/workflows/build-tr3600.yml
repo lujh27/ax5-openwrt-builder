@@ -1,0 +1,337 @@
+name: Build TR3600 v1 OpenWrt 25.12
+
+# Manual-only: one run builds one image from the pinned inputs below.
+# The repository's main branch / Releases are the AX5 firmware; this workflow
+# is only for the tr3600-openwrt branch and never publishes a Release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tr3600-openwrt-25-12
+  cancel-in-progress: false
+
+env:
+  OPENWRT_REPO: https://github.com/openwrt/openwrt.git
+  OPENWRT_BRANCH: openwrt-25.12
+  OPENWRT_BASE_SHA: 9495b6e74aea9f56b1da345e26382fa37aef04f9
+  PR_NUMBER: "24596"
+  PR_HEAD_SHA: 046aec0dccd90f5a156cb8e9725c121c81955dd3
+  PR_TREE_SHA: 86c83d9a5531f6cb8950cb7778d5a386e8712a73
+  FIXED_TREE_SHA: 1b98568f59e94d20f57aaf1b4ed09d2f3c76f04a
+  LOCAL_TREE_SHA: c7a2495f37425c255febd0e83cd642a9dc9cd195
+  FIXES_PATCH_SHA256: 18d2461f08163630522ed6a4b6ad25411388bcf2796033925f57ff2fdbb0e102
+  LOCAL_PATCH_SHA256: 0132f5b4907ea3c0df6e4457118087e0769e2511f04e123a22d4947d0e381c26
+  FEED_LUCI_SHA: a08b85e2494838316ea740383c671f92474c4c21
+  FEED_PACKAGES_SHA: 66ab3f7728dfcce93877db3d3d12f2a66fe4d682
+  FEED_ROUTING_SHA: b2097c85bef85251364f59a6b2a3ed1f9f5c0c21
+  FEED_TELEPHONY_SHA: 2618106d5846a4a542fdf5809f0d3ed228ce439b
+  TARGET_DIR: openwrt/bin/targets/mediatek/filogic
+  BUILD_INFO_DIR: tr3600-build
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space on the runner
+        run: |
+          set -euxo pipefail
+          df -h /
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile || true
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost \
+            /usr/share/swift \
+            /usr/local/share/chromium \
+            /usr/local/.ghcup \
+            /opt/microsoft \
+            /usr/local/share/powershell
+          sudo apt-get clean || true
+          sudo rm -rf /var/lib/apt/lists/* || true
+          sudo docker system prune -af --volumes || true
+          df -h /
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison build-essential clang cpio file flex g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev perl python3 python3-pyelftools \
+            python3-setuptools rsync swig time unzip wget xxd zlib1g-dev
+          gcc --version | head -1
+          python3 --version
+          df -h /
+
+      - name: Clone OpenWrt, fetch PR #24596, apply pinned patches
+        run: |
+          set -euo pipefail
+          mkdir -p "${BUILD_INFO_DIR}"
+
+          echo "== verify pinned patch checksums"
+          echo "${FIXES_PATCH_SHA256}  tr3600/patches/cudy-tr3600-v1-fixes.patch" | sha256sum -c -
+          echo "${LOCAL_PATCH_SHA256}  tr3600/patches/tr3600-local-fixes.patch" | sha256sum -c -
+
+          git clone --depth 1 --branch "${OPENWRT_BRANCH}" "${OPENWRT_REPO}" openwrt
+          cd openwrt
+          branch_tip="$(git rev-parse "refs/remotes/origin/${OPENWRT_BRANCH}")"
+          echo "openwrt-25.12 tip at clone time: ${branch_tip}"
+
+          git fetch --depth 1 origin "pull/${PR_NUMBER}/head:pr-${PR_NUMBER}"
+          git checkout -q "pr-${PR_NUMBER}"
+
+          echo "== verify PR head"
+          test "$(git rev-parse HEAD)" = "${PR_HEAD_SHA}"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${PR_TREE_SHA}"
+
+          export GIT_AUTHOR_NAME="tr3600-build"
+          export GIT_AUTHOR_EMAIL="tr3600-build@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="tr3600-build"
+          export GIT_COMMITTER_EMAIL="tr3600-build@users.noreply.github.com"
+
+          echo "== apply cudy-tr3600-v1-fixes.patch (hyqhyq3 @ a9aa917)"
+          git apply --check "${GITHUB_WORKSPACE}/tr3600/patches/cudy-tr3600-v1-fixes.patch"
+          git apply "${GITHUB_WORKSPACE}/tr3600/patches/cudy-tr3600-v1-fixes.patch"
+          git add -A
+          test "$(git write-tree)" = "${FIXED_TREE_SHA}"
+          git commit -q -m "TR3600: apply cudy-tr3600-v1-fixes.patch (hyqhyq3 a9aa917)"
+          echo "tree after fixes patch: $(git rev-parse 'HEAD^{tree}')"
+
+          echo "== apply tr3600-local-fixes.patch"
+          git apply --check "${GITHUB_WORKSPACE}/tr3600/patches/tr3600-local-fixes.patch"
+          git apply "${GITHUB_WORKSPACE}/tr3600/patches/tr3600-local-fixes.patch"
+          git add -A
+          test "$(git write-tree)" = "${LOCAL_TREE_SHA}"
+          git commit -q -m "TR3600: 5 GHz MAC base+2 and RTL8221B EEE workaround"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${LOCAL_TREE_SHA}"
+          echo "final tree: $(git rev-parse 'HEAD^{tree}')"
+
+          {
+            echo "openwrt_repo=${OPENWRT_REPO}"
+            echo "openwrt_branch=${OPENWRT_BRANCH}"
+            echo "openwrt_branch_tip_at_clone=${branch_tip}"
+            echo "openwrt_pr=${PR_NUMBER}"
+            echo "openwrt_base_commit=${OPENWRT_BASE_SHA}"
+            echo "openwrt_pr_head_commit=${PR_HEAD_SHA}"
+            echo "openwrt_pr_head_tree=${PR_TREE_SHA}"
+            echo "tree_after_cudy_fixes_patch=${FIXED_TREE_SHA}"
+            echo "tree_after_local_patch=${LOCAL_TREE_SHA}"
+            echo "final_local_commit=$(git rev-parse HEAD)"
+            echo "cudy_tr3600_v1_fixes_patch_sha256=${FIXES_PATCH_SHA256}"
+            echo "tr3600_local_fixes_patch_sha256=${LOCAL_PATCH_SHA256}"
+            echo "host_gcc=$(gcc --version | head -1)"
+            echo "host_python=$(python3 --version)"
+          } > "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/source-info.txt"
+
+      - name: Update feeds and pin feed commits
+        run: |
+          set -euo pipefail
+          cd openwrt
+          cp "${GITHUB_WORKSPACE}/tr3600/feeds.conf" feeds.conf
+          ./scripts/feeds update -a
+          for spec in \
+            "luci=${FEED_LUCI_SHA}" \
+            "packages=${FEED_PACKAGES_SHA}" \
+            "routing=${FEED_ROUTING_SHA}" \
+            "telephony=${FEED_TELEPHONY_SHA}"; do
+            name="${spec%%=*}"
+            sha="${spec#*=}"
+            echo "== pin feeds/${name} -> ${sha}"
+            git -C "feeds/${name}" fetch --depth 1 origin "${sha}"
+            git -C "feeds/${name}" checkout -q "${sha}"
+            test "$(git -C "feeds/${name}" rev-parse HEAD)" = "${sha}"
+          done
+          ./scripts/feeds install -a
+          {
+            echo "feeds_conf_sha256=$(sha256sum feeds.conf | cut -d' ' -f1)"
+            for name in luci packages routing telephony; do
+              echo "feed_${name}_commit=$(git -C "feeds/${name}" rev-parse HEAD)"
+            done
+          } > "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/feeds-commits.txt"
+          cat "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/feeds-commits.txt"
+
+      - name: Configure with config.seed
+        run: |
+          set -euo pipefail
+          cd openwrt
+          cp "${GITHUB_WORKSPACE}/tr3600/config.seed" .config
+          make defconfig
+          required=(
+            CONFIG_TARGET_mediatek
+            CONFIG_TARGET_mediatek_filogic
+            CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1
+            CONFIG_TARGET_ROOTFS_SQUASHFS
+            CONFIG_TARGET_ROOTFS_INITRAMFS
+            CONFIG_PACKAGE_luci
+            CONFIG_PACKAGE_luci-compat
+            CONFIG_LUCI_LANG_zh_Hans
+            CONFIG_PACKAGE_luci-i18n-base-zh-cn
+            CONFIG_PACKAGE_uhttpd
+            CONFIG_PACKAGE_curl
+            CONFIG_PACKAGE_tcpdump
+            CONFIG_PACKAGE_ip-full
+            CONFIG_PACKAGE_ipset
+            CONFIG_PACKAGE_iptables-nft
+            CONFIG_PACKAGE_iptables-mod-tproxy
+            CONFIG_PACKAGE_iptables-mod-extra
+            CONFIG_PACKAGE_iptables-mod-ipopt
+            CONFIG_PACKAGE_iptables-mod-nfqueue
+            CONFIG_PACKAGE_iptables-mod-conntrack-extra
+            CONFIG_PACKAGE_kmod-nf-conntrack-netlink
+            CONFIG_PACKAGE_kmod-nft-tproxy
+            CONFIG_PACKAGE_kmod-nft-queue
+            CONFIG_PACKAGE_libubox-lua
+          )
+          missing=0
+          for sym in "${required[@]}"; do
+            if ! grep -qx "${sym}=y" .config; then
+              echo "MISSING required symbol: ${sym}"
+              missing=1
+            fi
+          done
+          if [ "${missing}" != "0" ]; then
+            echo "config check failed"
+            exit 1
+          fi
+          cp .config "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/config.final"
+          sha256sum .config | tee "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/config.sha256"
+          grep -E '^CONFIG_TARGET_(mediatek|mediatek_filogic|mediatek_filogic_DEVICE_cudy_tr3600-v1|ROOTFS_SQUASHFS|ROOTFS_INITRAMFS)=y$' .config
+
+      - name: Download sources
+        run: |
+          set -euo pipefail
+          cd openwrt
+          make download -j"$(nproc)" 2>&1 | tee "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/download.log"
+          find dl -type f -size -1024c -print -delete || true
+          df -h /
+
+      - name: Build firmware
+        run: |
+          set -euo pipefail
+          cd openwrt
+          make -j"$(nproc)" 2>&1 | tee "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/build.log"
+          df -h /
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr3600-v1-failure-logs-${{ github.run_number }}
+          path: |
+            tr3600-build/*.log
+            openwrt/.config
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Collect artifacts and verify hashes
+        run: |
+          set -euo pipefail
+          cd "${TARGET_DIR}"
+          ls -la
+
+          # packages/ and kmods/ are the target package repository (not part of the
+          # firmware image); drop them so the artifact stays reviewable.
+          rm -rf packages kmods
+
+          sysupgrade="openwrt-mediatek-filogic-cudy_tr3600-v1-squashfs-sysupgrade.bin"
+          initramfs="openwrt-mediatek-filogic-cudy_tr3600-v1-initramfs-kernel.bin"
+          manifest="openwrt-mediatek-filogic-cudy_tr3600-v1.manifest"
+          test -s "${sysupgrade}"
+          test -s "${initramfs}"
+          test -s "${manifest}"
+
+          cp "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/source-info.txt" tr3600-source-info.txt
+          cp "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/feeds-commits.txt" tr3600-feeds-commits.txt
+          cp "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/config.final" tr3600-config.final
+          cp "${GITHUB_WORKSPACE}/${BUILD_INFO_DIR}/config.sha256" tr3600-config.sha256
+
+          echo "== verify required packages in manifest"
+          required_pkgs=(
+            luci luci-compat luci-i18n-base-zh-cn uhttpd curl tcpdump ip-full ipset
+            iptables-nft iptables-mod-tproxy iptables-mod-extra iptables-mod-ipopt
+            iptables-mod-nfqueue iptables-mod-conntrack-extra
+            kmod-nf-conntrack-netlink kmod-nft-tproxy kmod-nft-queue libubox-lua
+          )
+          missing=0
+          for pkg in "${required_pkgs[@]}"; do
+            if ! grep -q "^${pkg} " "${manifest}"; then
+              echo "MISSING package in manifest: ${pkg}"
+              missing=1
+            fi
+          done
+          if [ "${missing}" != "0" ]; then
+            echo "manifest check failed; related manifest lines:"
+            grep -E '^(luci|uhttpd|curl|tcpdump|ip-full|ipset|iptables|kmod-nft|kmod-nf-conntrack-netlink|libubox)' "${manifest}" || true
+            exit 1
+          fi
+          if grep -Eqi '^(ua3f|luci-app-ua3f|shellcrash) ' "${manifest}"; then
+            echo "ERROR: UA3F/ShellCrash unexpectedly present in the image manifest"
+            exit 1
+          fi
+
+          echo "== checksums"
+          sha256sum "${sysupgrade}" "${initramfs}" "${manifest}" > FIRMWARE-SHA256SUMS.txt
+          sha256sum -c FIRMWARE-SHA256SUMS.txt
+          if [ -f sha256sums ]; then
+            sha256sum -c sha256sums
+          fi
+
+          {
+            echo "Cudy TR3600 v1 OpenWrt 25.12 image - GitHub Actions build"
+            echo "workflow_run=https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "workflow_ref=${GITHUB_REF}"
+            echo "workflow_commit=${GITHUB_SHA}"
+            echo "runner=ubuntu-24.04"
+            echo "release_date_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- source ---"
+            cat tr3600-source-info.txt
+            echo "--- feeds ---"
+            cat tr3600-feeds-commits.txt
+            echo "--- config ---"
+            cat tr3600-config.sha256
+            echo "--- artifacts ---"
+            sha256sum "${sysupgrade}" "${initramfs}" "${manifest}"
+            echo "package_count=$(wc -l < "${manifest}")"
+            echo "kmod_count=$(grep -c '^kmod-' "${manifest}")"
+          } > BUILD-INFO.txt
+          cat BUILD-INFO.txt
+          echo "== target directory contents"
+          ls -la
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr3600-v1-openwrt-25.12-${{ github.run_number }}
+          path: openwrt/bin/targets/mediatek/filogic/*
+          retention-days: 10
+          if-no-files-found: error
+
+      - name: Write job summary
+        if: always()
+        run: |
+          {
+            echo "## TR3600 v1 OpenWrt 25.12 build"
+            echo ""
+            echo "- Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- PR #${PR_NUMBER} head: ${PR_HEAD_SHA} (tree ${PR_TREE_SHA})"
+            echo "- Final tree: ${LOCAL_TREE_SHA}"
+            echo "- Feeds: luci ${FEED_LUCI_SHA}, packages ${FEED_PACKAGES_SHA}, routing ${FEED_ROUTING_SHA}, telephony ${FEED_TELEPHONY_SHA}"
+            if [ -f "${TARGET_DIR}/BUILD-INFO.txt" ]; then
+              echo ""
+              echo '```'
+              cat "${TARGET_DIR}/BUILD-INFO.txt"
+              echo '```'
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

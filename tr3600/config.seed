@@ -1,0 +1,45 @@
+# TR3600 v1 image: target + package selection seed.
+# `make defconfig` expands this into the full .config (saved as config.final
+# after a successful configure).
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
+
+# Images: squashfs sysupgrade + initramfs-kernel for rescue.
+CONFIG_TARGET_ROOTFS_SQUASHFS=y
+CONFIG_TARGET_ROOTFS_INITRAMFS=y
+
+# LuCI (luci-compat is a dependency of the UA3F apk).
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-compat=y
+# LuCI i18n packages are gated on the per-language symbol.
+CONFIG_LUCI_LANG_zh_Hans=y
+CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+CONFIG_PACKAGE_uhttpd=y
+
+# Diagnostics / general tools.
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_tcpdump=y
+CONFIG_PACKAGE_ip-full=y
+
+# UA3F 3.7.0 declared runtime dependencies (from the apk control file):
+#   libc, luci-compat, ipset, iptables, iptables-mod-tproxy, iptables-mod-extra,
+#   iptables-mod-ipopt, iptables-mod-nfqueue, iptables-mod-conntrack-extra,
+#   kmod-nf-conntrack-netlink
+CONFIG_PACKAGE_ipset=y
+# OpenWrt 25.12: "iptables" is a virtual provided by iptables-nft (default
+# variant) and iptables-zz-legacy.  The UA3F apk declares "iptables"; select
+# the nft variant, which is what an official 25.12 image ships.
+CONFIG_PACKAGE_iptables-nft=y
+CONFIG_PACKAGE_iptables-mod-tproxy=y
+CONFIG_PACKAGE_iptables-mod-extra=y
+CONFIG_PACKAGE_iptables-mod-ipopt=y
+CONFIG_PACKAGE_iptables-mod-nfqueue=y
+CONFIG_PACKAGE_iptables-mod-conntrack-extra=y
+CONFIG_PACKAGE_kmod-nf-conntrack-netlink=y
+
+# nftables backend used by UA3F 3.7.0 (TPROXY + NFQUEUE), plus the libubox
+# Lua bindings requested for the image.
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_kmod-nft-queue=y
+CONFIG_PACKAGE_libubox-lua=y
