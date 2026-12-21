@@ -214,6 +214,7 @@ jobs:
             CONFIG_PACKAGE_kmod-nft-tproxy
             CONFIG_PACKAGE_kmod-nft-queue
             CONFIG_PACKAGE_libubox-lua
+            CONFIG_PACKAGE_kmod-tcp-bbr
             CONFIG_PACKAGE_luci-app-sqm
             CONFIG_PACKAGE_sqm-scripts
             CONFIG_PACKAGE_kmod-sched-cake
@@ -291,6 +292,7 @@ jobs:
             iptables-mod-nfqueue iptables-mod-conntrack-extra
             kmod-nf-conntrack-netlink kmod-nft-tproxy kmod-nft-queue libubox-lua
             luci-app-sqm sqm-scripts kmod-sched-cake kmod-sched-core kmod-ifb tc-tiny
+            kmod-tcp-bbr
           )
           missing=0
           for pkg in "${required_pkgs[@]}"; do
