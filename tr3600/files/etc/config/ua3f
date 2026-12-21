@@ -1,0 +1,23 @@
+
+config ua3f 'enabled'
+	option enabled '1'
+
+config ua3f 'main'
+	option server_mode 'TPROXY'
+	option bind '0.0.0.0'
+	option port '1080'
+	option rewrite_mode 'GLOBAL'
+	option ua 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'
+	option partial_replace '0'
+	option log_level 'WARN'
+	option l3_rewrite_ttl '1'
+	option l3_rewrite_ttl_value '64'
+	option l3_rewrite_ipid '1'
+	option l3_rewrite_tcpts '1'
+	option l3_rewrite_tcpwin '1'
+	option l3_rewrite_block_quic '1'
+	option l3_rewrite_bpf_offload '1'
+	option mitm_enabled '0'
+	option desync_reorder '0'
+	option desync_inject '0'
+
