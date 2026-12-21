@@ -205,6 +205,12 @@ jobs:
             CONFIG_PACKAGE_kmod-nft-tproxy
             CONFIG_PACKAGE_kmod-nft-queue
             CONFIG_PACKAGE_libubox-lua
+            CONFIG_PACKAGE_luci-app-sqm
+            CONFIG_PACKAGE_sqm-scripts
+            CONFIG_PACKAGE_kmod-sched-cake
+            CONFIG_PACKAGE_kmod-sched-core
+            CONFIG_PACKAGE_kmod-ifb
+            CONFIG_PACKAGE_tc-tiny
           )
           missing=0
           for sym in "${required[@]}"; do
@@ -275,6 +281,7 @@ jobs:
             iptables-nft iptables-mod-tproxy iptables-mod-extra iptables-mod-ipopt
             iptables-mod-nfqueue iptables-mod-conntrack-extra
             kmod-nf-conntrack-netlink kmod-nft-tproxy kmod-nft-queue libubox-lua
+            luci-app-sqm sqm-scripts kmod-sched-cake kmod-sched-core kmod-ifb tc-tiny
           )
           missing=0
           for pkg in "${required_pkgs[@]}"; do
